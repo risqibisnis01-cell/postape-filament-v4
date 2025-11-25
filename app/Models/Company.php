@@ -13,10 +13,26 @@ class Company extends Model
     // Link to Users
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class);
+        return $this->belongsToMany(User::class, 'company_user');
     }
 
-    // Domain Relationships (One-to-Many)
+    // --- HR Relationships ---
+    public function departments(): HasMany
+    {
+        return $this->hasMany(Department::class);
+    }
+
+    public function positions(): HasMany
+    {
+        return $this->hasMany(Position::class);
+    }
+
+    public function employees(): HasMany
+    {
+        return $this->hasMany(Employee::class);
+    }
+
+    // --- Business Relationships ---
     public function categories(): HasMany
     {
         return $this->hasMany(Category::class);
@@ -32,6 +48,11 @@ class Company extends Model
         return $this->hasMany(Customer::class);
     }
 
+    public function suppliers(): HasMany
+    {
+        return $this->hasMany(Supplier::class);
+    }
+
     public function stockTransactions(): HasMany
     {
         return $this->hasMany(StockTransaction::class);
@@ -45,5 +66,10 @@ class Company extends Model
     public function salesOrders(): HasMany
     {
         return $this->hasMany(SalesOrder::class);
+    }
+
+    public function purchaseOrders(): HasMany
+    {
+        return $this->hasMany(PurchaseOrder::class);
     }
 }

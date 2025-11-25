@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Customers\Schemas;
 use Filament\Forms;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Illuminate\Validation\Rules\Unique;
 
 class CustomerForm
 {
@@ -24,7 +25,11 @@ class CustomerForm
 
                         Forms\Components\TextInput::make('email')
                             ->email()
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            // Scoped Unique: Allows different companies to have the same customer email
+                            ->unique(ignoreRecord: true, modifyRuleUsing: function (Unique $rule) {
+                                return $rule->where('company_id', filament()->getTenant()->id);
+                            }),
 
                         Forms\Components\TextInput::make('phone')
                             ->tel()

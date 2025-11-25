@@ -24,18 +24,20 @@ class SalesReport extends Page implements HasTable
     use InteractsWithTable;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCurrencyDollar;
-
     protected static string|UnitEnum|null $navigationGroup = 'Reports';
-
     protected static ?int $navigationSort = 1;
-
     protected static ?string $title = 'Sales Revenue Report';
-
-    // FIXED: Removed 'static'. This must match the parent Page class definition.
     protected string $view = 'filament.pages.reports.sales-report';
+
+    public static function canAccess(): bool
+    {
+        return auth()->user()->can('view_financial_reports');
+    }
 
     public function table(Table $table): Table
     {
+        $currency = filament()->getTenant()?->currency ?? 'USD';
+
         return $table
             ->query(SalesOrder::query())
             ->columns([
@@ -53,21 +55,21 @@ class SalesReport extends Page implements HasTable
                     ->badge(),
 
                 TextColumn::make('subtotal')
-                    ->money('USD')
+                    ->money($currency)
                     ->alignment(Alignment::Right)
-                    ->summarize(Sum::make()->money('USD')->label('Net Sales')),
+                    ->summarize(Sum::make()->money($currency)->label('Net Sales')),
 
                 TextColumn::make('tax_amount')
                     ->label('Tax')
-                    ->money('USD')
+                    ->money($currency)
                     ->alignment(Alignment::Right)
-                    ->summarize(Sum::make()->money('USD')),
+                    ->summarize(Sum::make()->money($currency)),
 
                 TextColumn::make('grand_total')
-                    ->money('USD')
+                    ->money($currency)
                     ->weight('bold')
                     ->alignment(Alignment::Right)
-                    ->summarize(Sum::make()->money('USD')->label('Total Revenue')),
+                    ->summarize(Sum::make()->money($currency)->label('Total Revenue')),
             ])
             ->filters([
                 SelectFilter::make('status')
@@ -75,7 +77,7 @@ class SalesReport extends Page implements HasTable
                     ->default(OrderStatus::Completed->value),
 
                 Filter::make('order_date')
-                    ->form([
+                    ->schema([
                         DatePicker::make('created_from')->label('From Date'),
                         DatePicker::make('created_until')->label('To Date'),
                     ])

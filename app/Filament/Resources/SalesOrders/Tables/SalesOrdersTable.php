@@ -14,16 +14,22 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Actions\Action;
+use Filament\Tables\Actions\Action as TableAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Filament\Tables\Actions;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\AccountingService; // Import Service
 
 class SalesOrdersTable
 {
     public static function configure(Table $table): Table
     {
+        $currency = filament()->getTenant()?->currency ?? 'USD';
+
         return $table
             ->columns([
                 TextColumn::make('reference_number')
@@ -39,7 +45,7 @@ class SalesOrdersTable
                     ->sortable(),
 
                 TextColumn::make('grand_total')
-                    ->money('USD')
+                    ->money($currency)
                     ->sortable(),
 
                 TextColumn::make('status')
@@ -60,48 +66,64 @@ class SalesOrdersTable
                 EditAction::make()
                     ->hidden(fn(SalesOrder $record) => $record->status === OrderStatus::Completed),
 
-                // --- Complete Order Action ---
                 Action::make('complete')
                     ->label('Complete Order')
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
                     ->requiresConfirmation()
                     ->modalHeading('Finalize Order?')
-                    ->modalDescription('This will deduct stock from inventory and mark the order as completed.')
+                    ->modalDescription('This will deduct stock and record revenue in the accounting ledger.')
                     ->action(function (SalesOrder $record) {
                         DB::transaction(function () use ($record) {
-                            // 1. Create Stock Transaction (OUT)
+                            // 1. Stock Deduction
                             $stockTrx = StockTransaction::create([
                                 'type' => StockTransactionType::Out,
-                                'status' => StockStatus::Processed, // Auto-process
+                                'status' => StockStatus::Processed,
                                 'transaction_date' => now(),
                                 'note' => 'Auto-generated from Sales Order ' . $record->reference_number,
                                 'user_id' => auth()->id(),
                             ]);
 
-                            // 2. Loop Items and Deduct Stock
                             foreach ($record->items as $item) {
-                                // Add to transaction history
                                 StockTransactionItem::create([
                                     'stock_transaction_id' => $stockTrx->id,
                                     'product_id' => $item->product_id,
                                     'quantity' => $item->quantity,
                                 ]);
 
-                                // Deduct actual product stock
                                 $item->product->decrement('stock_quantity', $item->quantity);
                             }
 
-                            // 3. Update Order Status
+                            // 2. Accounting Entries (Automated)
+                            $accounting = new AccountingService();
+                            $accounting->createSalesJournal($record);
+
+                            // 3. Update Status
                             $record->update(['status' => OrderStatus::Completed]);
                         });
 
                         Notification::make()
-                            ->title('Order Completed & Stock Deducted')
+                            ->title('Order Completed, Stock Deducted & Journals Created')
                             ->success()
                             ->send();
                     })
                     ->visible(fn(SalesOrder $record) => $record->status !== OrderStatus::Completed && $record->status !== OrderStatus::Cancelled),
+
+                Action::make('print_invoice')
+                    ->label('Invoice')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->action(function (SalesOrder $record) {
+                        return response()->streamDownload(function () use ($record) {
+                            echo Pdf::loadView('pdf.sales-invoice', ['record' => $record])->stream();
+                        }, 'Invoice-' . $record->reference_number . '.pdf');
+                    })
+                    ->visible(
+                        fn(SalesOrder $record) =>
+                        $record->status !== OrderStatus::Completed
+                            && $record->status !== OrderStatus::Cancelled
+                            && auth()->user()->can('approve_sales') // <--- ENFORCE PERMISSION HERE
+                    ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

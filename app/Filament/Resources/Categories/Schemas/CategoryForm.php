@@ -7,6 +7,7 @@ use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\Str;
 use Filament\Schemas\Components\Section;
+use Illuminate\Validation\Rules\Unique;
 
 class CategoryForm
 {
@@ -27,7 +28,10 @@ class CategoryForm
                         Forms\Components\TextInput::make('slug')
                             ->required()
                             ->maxLength(255)
-                            ->unique(ignoreRecord: true),
+                            // SCOPED UNIQUENESS
+                            ->unique(ignoreRecord: true, modifyRuleUsing: function (Unique $rule) {
+                                return $rule->where('company_id', filament()->getTenant()->id);
+                            }),
 
                         Forms\Components\ColorPicker::make('color')
                             ->label('POS Button Color')

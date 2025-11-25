@@ -22,6 +22,8 @@ class SalesOrderForm
 {
     public static function configure(Schema $schema): Schema
     {
+        $currencySymbol = filament()->getTenant()?->currency_symbol ?? '$';
+
         return $schema
             ->components([
                 Group::make()
@@ -72,17 +74,17 @@ class SalesOrderForm
                                 TextInput::make('subtotal')
                                     ->numeric()
                                     ->readOnly()
-                                    ->prefix('$'),
+                                    ->prefix($currencySymbol),
 
                                 TextInput::make('tax_amount')
                                     ->label('Tax (10%)')
                                     ->numeric()
-                                    ->prefix('$')
+                                    ->prefix($currencySymbol)
                                     ->readOnly(),
 
                                 TextInput::make('discount_amount')
                                     ->numeric()
-                                    ->prefix('$')
+                                    ->prefix($currencySymbol)
                                     ->default(0)
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(fn(Set $set, Get $get) => self::updateTotals($get, $set)),
@@ -90,7 +92,7 @@ class SalesOrderForm
                                 TextInput::make('grand_total')
                                     ->numeric()
                                     ->readOnly()
-                                    ->prefix('$')
+                                    ->prefix($currencySymbol)
                                     ->extraInputAttributes(['style' => 'font-weight: bold; font-size: 1.1rem']),
                             ]),
                     ])->columnSpan(['lg' => 1]),
@@ -113,13 +115,12 @@ class SalesOrderForm
                                         if ($state) {
                                             $product = Product::find($state);
                                             $set('unit_price', $product?->selling_price ?? 0);
-                                            $set('cost_price', $product?->cost_price ?? 0); // Capture Cost Snapshot
+                                            $set('cost_price', $product?->cost_price ?? 0);
                                             self::updateRowTotal($get, $set);
                                             self::updateTotals($get, $set);
                                         }
                                     }),
 
-                                // Hidden field to store the cost snapshot
                                 Hidden::make('cost_price')
                                     ->dehydrated(),
 
@@ -144,6 +145,7 @@ class SalesOrderForm
                                         self::updateRowTotal($get, $set);
                                         self::updateTotals($get, $set);
                                     }),
+
 
                                 TextInput::make('total_price')
                                     ->numeric()

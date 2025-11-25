@@ -18,10 +18,12 @@ class ProductsTable
 {
     public static function configure(Table $table): Table
     {
+        // Get dynamic currency code (USD, IDR, etc.)
+        $currency = filament()->getTenant()?->currency ?? 'USD';
+
         return $table
             ->columns([
                 ImageColumn::make('image')
-                    ->visibility('public')
                     ->circular(),
 
                 TextColumn::make('name')
@@ -36,7 +38,7 @@ class ProductsTable
                     ->color('info'),
 
                 TextColumn::make('selling_price')
-                    ->money('IDR')
+                    ->money($currency) // Dynamic Currency
                     ->sortable(),
 
                 TextColumn::make('stock_quantity')
